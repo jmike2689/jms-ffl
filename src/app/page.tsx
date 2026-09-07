@@ -6,7 +6,7 @@ import {
   RotateCcw, Search, Lock, Unlock, ShieldAlert, Loader2, Wifi, Trash2, Save, Download, X, Copy, ArrowRightLeft, Volume2, VolumeX, UserCheck, KeyRound, MessageSquare, Send, ShieldCheck, Edit2, BookOpen, Camera, DollarSign, CheckCircle2, AlertTriangle, FileText, ThumbsUp, ThumbsDown, ListChecks
 } from 'lucide-react';
 import { db } from './firebase';
-import { ref, onValue, set, push } from 'firebase/database';
+import { ref, onValue, set, push, update } from 'firebase/database';
 import confetti from 'canvas-confetti';
 import { toPng } from 'html-to-image';
 
@@ -515,16 +515,35 @@ export default function FantasyDraftApp() {
     }
     if (targetIndex >= picks.length || targetIndex === -1) return;
 
-    const updatedPicks = [...picks];
-    updatedPicks[targetIndex] = { ...updatedPicks[targetIndex], player };
+    // --- CRITICAL SNIPE PROTECTION ---
+    // If someone else snagged this player a second ago, block the pick!
+    if (picks.some(p => p.player?.id === player.id)) {
+      alert("Too slow! Another manager just drafted this player.");
+      return;
+    }
 
-    if (targetIndex < currentPickIndex) {
-      set(ref(db, 'draftState/picks'), updatedPicks);
-    } else {
-      const nextIndex = getNextEmptyPick(updatedPicks, currentPickIndex + 1);
-      updateFirebaseState(updatedPicks, nextIndex, isDraftActive);
+    // --- CRITICAL RACE CONDITION FIX ---
+    // Use atomic updates so we don't erase the rest of the board if two people pick simultaneously
+    const updates: any = {};
+    updates[`draftState/picks/${targetIndex}/player`] = player;
+
+    if (targetIndex === currentPickIndex) {
+      // It's the active pick. Advance the pointer to the next empty box.
+      const tempPicks = [...picks];
+      tempPicks[targetIndex] = { ...tempPicks[targetIndex], player };
+      const nextIndex = getNextEmptyPick(tempPicks, currentPickIndex + 1);
+
+      updates[`draftState/currentPickIndex`] = nextIndex;
+    }
+
+    // Push ONLY the specific changes to Firebase
+    update(ref(db), updates);
+
+    // Only reset the local clock if the active picker made a pick
+    if (targetIndex === currentPickIndex) {
       setClockTime(defaultPickTime);
     }
+
     setIsPlayersOpen(false);
   };
 
