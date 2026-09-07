@@ -39,17 +39,18 @@ export async function GET() {
                 // 1. Must be a valid fantasy position
                 if (!validPositions.has(position)) return false;
 
-                // 2. Explicitly ban known ghosts and officially inactive/retired statuses
+                // 2. Defenses bypass human player filters (Sleeper omits 'active' for teams)
+                if (position === 'DEF') return true;
+
+                // 3. Explicitly ban known ghosts and officially inactive/retired statuses
                 if (GHOST_PLAYERS.has(name)) return false;
                 if (!p.active || p.status === 'Inactive' || p.status === 'Retired') return false;
 
-                // 3. Strict Free Agent Rule:
-                // Ban FAs who have been in the league more than 3 years (e.g., Todd Gurley)
+                // 4. Strict Free Agent Rule
                 if (!hasTeam && yearsExp > 3) return false;
-                // Ban FAs with weak search ranks
                 if (!hasTeam && rank > 100) return false;
 
-                // 4. Global depth chart cull
+                // 5. Global depth chart cull
                 if (rank > 1000) return false;
 
                 return true;

@@ -1696,7 +1696,7 @@ export default function FantasyDraftApp() {
                                 {enriched.bye && <span className="text-[8px] bg-slate-800/80 px-1 py-[1px] rounded">BYE {enriched.bye}</span>}
                               </span>
                               <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${POSITION_COLORS[enriched.position]?.badge}`}>{enriched.position}</span>
-                              {isCommissioner && showCommishTools && (
+                              {isCommissioner && showCommishTools && !isVotingPhase && (
                                 <button onClick={() => handleManualRemovePlayer(picks.findIndex(p => p.pickNumber === pick.pickNumber))} className="p-1.5 hover:bg-red-500/20 text-red-500 rounded-md transition ml-1">
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1720,11 +1720,11 @@ export default function FantasyDraftApp() {
             <div className="flex-1 overflow-x-auto overflow-y-auto">
 
               {/* THE SQUISH FIX: min-w-full with inline-block enables scroll on mobile but stretches cleanly to edges on TV */}
-              <div ref={boardRef} className="inline-block pb-8 min-w-full bg-slate-900 p-1 sm:p-2" style={{ minWidth: `${48 + (teams.length * 110)}px` }}>
+              <div ref={boardRef} className="inline-block pb-8 min-w-full bg-slate-900 p-1" style={{ minWidth: `${48 + (teams.length * 130)}px` }}>
 
                 {/* Header Row */}
                 <div
-                  className="grid gap-1.5 sm:gap-2 sticky top-0 bg-slate-900 z-20 pb-2 border-b border-slate-800"
+                  className="grid gap-1 sticky top-0 bg-slate-900 z-20 pb-2 border-b border-slate-800"
                   style={{ gridTemplateColumns: `48px repeat(${teams.length}, 1fr)` }}
                 >
                   <div className="sticky left-0 bg-slate-900 z-30 flex items-center justify-center border-r border-slate-800/50">
@@ -1751,7 +1751,7 @@ export default function FantasyDraftApp() {
                     return (
                       <div
                         key={rNum}
-                        className="grid gap-1.5 sm:gap-2 items-stretch relative"
+                        className="grid gap-1 items-stretch relative"
                         style={{ gridTemplateColumns: `48px repeat(${teams.length}, 1fr)` }}
                       >
                         {/* Sticky Round Number Column */}
@@ -1782,7 +1782,7 @@ export default function FantasyDraftApp() {
                                 const split = enriched ? getSplitName(enriched.name) : null;
 
                                 return (
-                                  <div key={pick.pickNumber} className={`h-[80px] sm:h-[90px] rounded-lg p-1.5 sm:p-2 flex flex-col justify-between border relative shadow-sm ${isCurrent ? 'border-amber-400 bg-amber-500/10 ring-2 ring-amber-400/30 animate-pulse' : isSkipped ? 'border-red-500/50 bg-red-950/30 ring-1 ring-red-500/50' : enriched ? `${posStyle?.bg} ${posStyle?.border}` : 'bg-slate-950/50 border-slate-800/80'}`}>
+                                  <div key={pick.pickNumber} className={`h-[85px] sm:h-[95px] rounded-lg p-1 flex flex-col justify-between border relative shadow-sm ${isCurrent ? 'border-amber-400 bg-amber-500/10 ring-2 ring-amber-400/30 animate-pulse' : isSkipped ? 'border-red-500/50 bg-red-950/30 ring-1 ring-red-500/50' : enriched ? `${posStyle?.bg} ${posStyle?.border}` : 'bg-slate-950/50 border-slate-800/80'}`}>
                                     {pick.isKeeper && (
                                       <div className="absolute -top-2 -right-2 bg-amber-500 text-slate-950 text-[9px] sm:text-[10px] font-black w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center rounded-full shadow-lg">K</div>
                                     )}
@@ -1805,8 +1805,8 @@ export default function FantasyDraftApp() {
                                     {/* First Name stacked over BOLD Last Name */}
                                     {enriched && split ? (
                                       <div className="my-auto text-center leading-none px-0.5">
-                                        <div className="text-[9px] sm:text-xs font-semibold text-slate-200 truncate tracking-tight mb-0.5">{split.firstName}</div>
-                                        <div className={`text-[11px] sm:text-sm font-black tracking-tight truncate uppercase leading-tight ${posStyle?.text}`}>{split.lastName}</div>
+                                        <div className="text-[10px] sm:text-sm font-semibold text-slate-200 truncate tracking-tight mb-0.5">{split.firstName}</div>
+                                        <div className={`text-xs sm:text-lg font-black tracking-tight truncate uppercase leading-tight ${posStyle?.text}`}>{split.lastName}</div>
                                       </div>
                                     ) : (
                                       <div className="text-[10px] sm:text-xs text-slate-700 font-semibold text-center my-auto">Empty</div>
