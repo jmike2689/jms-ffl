@@ -240,7 +240,7 @@ export default function FantasyDraftApp() {
     fetchSleeperPlayers();
   }, []);
 
-  // Firebase Draft State Sync (Includes new Voting Phase sync)
+  // Firebase Draft State Sync (Includes Voting Phase & Clock Reset Fix)
   useEffect(() => {
     const draftRef = ref(db, 'draftState');
     const unsubscribe = onValue(draftRef, (snapshot) => {
@@ -260,12 +260,21 @@ export default function FantasyDraftApp() {
         if (data.proposals) setProposals(data.proposals); else setProposals({});
 
         if (typeof data.currentPickIndex === 'number') {
-          if (data.currentPickIndex > prevPickIndexRef.current) {
-            if (data.currentPickIndex >= data.picks.length) triggerConfetti();
-            else playDraftSound();
+          // BUG FIX 1: Only trigger sounds and reset clock if the pick ACTUALLY changed
+          if (data.currentPickIndex !== prevPickIndexRef.current) {
+            if (data.currentPickIndex > prevPickIndexRef.current) {
+              if (data.currentPickIndex >= data.picks.length) triggerConfetti();
+              else playDraftSound();
+            }
+            prevPickIndexRef.current = data.currentPickIndex;
+            setCurrentPickIndex(data.currentPickIndex);
+
+            // CRITICAL FIX: Reset everyone's clock globally when the pick moves forward or backward!
+            setClockTime(data.defaultPickTime || 90);
+          } else if (prevPickIndexRef.current === 0) {
+            // Ensure state sets cleanly on initial page load
+            setCurrentPickIndex(data.currentPickIndex);
           }
-          prevPickIndexRef.current = data.currentPickIndex;
-          setCurrentPickIndex(data.currentPickIndex);
         }
       } else {
         initializeBoard(teams, totalRounds, customOrder, defaultPickTime);
@@ -292,7 +301,7 @@ export default function FantasyDraftApp() {
     return () => unsubscribe();
   }, []);
 
-  // --- REWIRED Auto-scroll chat to bottom (Localized to prevent page jump) ---
+  // Auto-scroll chat to bottom (Localized to prevent page jump)
   useEffect(() => {
     if (chatEndRef.current && chatEndRef.current.parentElement) {
       chatEndRef.current.parentElement.scrollTo({
@@ -360,6 +369,7 @@ export default function FantasyDraftApp() {
     set(ref(db, `draftState/paidTeams/${teamId}`), !isCurrentlyPaid);
   };
 
+  // Timer Loop (Includes Commish-only skip rule)
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (isDraftActive && clockTime > 0 && currentPickIndex < picks.length) {
@@ -375,12 +385,16 @@ export default function FantasyDraftApp() {
         return prev - 1;
       }), 1000);
     } else if (clockTime === 0 && isDraftActive && currentPickIndex < picks.length) {
-      const nextIndex = getNextEmptyPick(picks, currentPickIndex + 1);
-      updateFirebaseState(picks, nextIndex, isDraftActive);
-      setClockTime(defaultPickTime);
+      // CRITICAL BUG FIX 2: Only the Commissioner can trigger an auto-skip.
+      // This prevents 12 different phones/TVs from all commanding Firebase to skip simultaneously!
+      if (isCommissioner) {
+        const nextIndex = getNextEmptyPick(picks, currentPickIndex + 1);
+        updateFirebaseState(picks, nextIndex, isDraftActive);
+        setClockTime(defaultPickTime);
+      }
     }
     return () => clearInterval(timer);
-  }, [isDraftActive, clockTime, currentPickIndex, picks, defaultPickTime]);
+  }, [isDraftActive, clockTime, currentPickIndex, picks, defaultPickTime, isCommissioner]);
 
   useEffect(() => {
     if (clockTime > 10 || !isDraftActive) {
