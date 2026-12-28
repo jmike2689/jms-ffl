@@ -1106,6 +1106,7 @@ export default function FantasyDraftApp() {
               <button onClick={() => setShowLoginModal(true)} className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-white transition"><UserCheck className="w-4 h-4" /></button>
               <button onClick={() => { setIsPlayersOpen(!isPlayersOpen); setIsChatOpen(false); }} className={`p-2 rounded-lg text-white transition ${isPlayersOpen ? 'bg-blue-600' : 'bg-slate-800 hover:bg-slate-700'}`}><Search className="w-4 h-4" /></button>
               <button onClick={() => { setIsChatOpen(!isChatOpen); setIsPlayersOpen(false); }} className={`p-2 rounded-lg text-white transition ${isChatOpen ? 'bg-emerald-600' : 'bg-slate-800 hover:bg-slate-700'}`}><MessageSquare className="w-4 h-4" /></button>
+              <button onClick={() => setShowBylawsModal(true)} className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-white transition" aria-label="Bylaws"><BookOpen className="w-4 h-4" /></button>
             </div>
           </div>
 
@@ -1118,6 +1119,9 @@ export default function FantasyDraftApp() {
                 </button>
                 <button onClick={() => { setIsChatOpen(!isChatOpen); setIsPlayersOpen(false); }} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition ${isChatOpen ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'}`}>
                   <MessageSquare className="w-4 h-4 text-emerald-400" /> League Chat
+                </button>
+                <button onClick={() => setShowBylawsModal(true)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition bg-slate-800 hover:bg-slate-700 text-white">
+                  <BookOpen className="w-4 h-4 text-amber-400" /> Bylaws
                 </button>
               </div>
 
