@@ -1,0 +1,219 @@
+// Server-only helpers for the Yahoo Fantasy Sports API (read-only).
+// Credentials come from environment variables set in Vercel; nothing here is sent to the browser.
+
+const TOKEN_URL = 'https://api.login.yahoo.com/oauth2/get_token';
+const AUTH_URL = 'https://api.login.yahoo.com/oauth2/request_auth';
+const API_BASE = 'https://fantasysports.yahooapis.com/fantasy/v2';
+
+export const yahooEnv = () => ({
+  clientId: process.env.YAHOO_CLIENT_ID || '',
+  clientSecret: process.env.YAHOO_CLIENT_SECRET || '',
+  refreshToken: process.env.YAHOO_REFRESH_TOKEN || '',
+  leagueId: process.env.YAHOO_LEAGUE_ID || '520731',
+  redirectUri: process.env.YAHOO_REDIRECT_URI || 'https://www.jmsffl.com/api/yahoo/callback',
+});
+
+export const isYahooConfigured = () => {
+  const e = yahooEnv();
+  return !!(e.clientId && e.clientSecret && e.refreshToken);
+};
+
+export const leagueKey = () => `nfl.l.${yahooEnv().leagueId}`;
+
+export function authorizeUrl(state: string) {
+  const e = yahooEnv();
+  const p = new URLSearchParams({ client_id: e.clientId, redirect_uri: e.redirectUri, response_type: 'code', language: 'en-us', state });
+  return `${AUTH_URL}?${p.toString()}`;
+}
+
+const basicAuth = () => {
+  const e = yahooEnv();
+  return `Basic ${Buffer.from(`${e.clientId}:${e.clientSecret}`).toString('base64')}`;
+};
+
+export async function exchangeCode(code: string) {
+  const e = yahooEnv();
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { Authorization: basicAuth(), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'authorization_code', redirect_uri: e.redirectUri, code }),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`Yahoo token exchange failed (${res.status})`);
+  return res.json() as Promise<{ access_token: string; refresh_token: string; expires_in: number }>;
+}
+
+let cached: { token: string; expires: number } | null = null;
+
+async function accessToken() {
+  if (cached && cached.expires > Date.now() + 60_000) return cached.token;
+  const e = yahooEnv();
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { Authorization: basicAuth(), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'refresh_token', redirect_uri: e.redirectUri, refresh_token: e.refreshToken }),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`Yahoo token refresh failed (${res.status})`);
+  const j = (await res.json()) as { access_token: string; expires_in: number };
+  cached = { token: j.access_token, expires: Date.now() + (j.expires_in || 3600) * 1000 };
+  return cached.token;
+}
+
+/** GET a Yahoo resource path (relative to /fantasy/v2) as JSON. */
+export async function yahooGet(path: string): Promise<unknown> {
+  const sep = path.includes('?') ? '&' : '?';
+  const url = `${API_BASE}/${path}${sep}format=json`;
+  let token = await accessToken();
+  let res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+  if (res.status === 401) { cached = null; token = await accessToken(); res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }); }
+  if (!res.ok) throw new Error(`Yahoo API ${res.status} for ${path}`);
+  return res.json();
+}
+
+// ---------- Parsing Yahoo's JSON ----------
+// Yahoo wraps most objects as arrays of one-key objects, and lists as {count, "0": {...}, "1": {...}}.
+
+type Any = Record<string, unknown>;
+
+/** Merge Yahoo's [{a:1},{b:2},[{c:3}]] style arrays into one plain object. */
+export function flat(v: unknown): Any {
+  const out: Any = {};
+  const walk = (x: unknown) => {
+    if (Array.isArray(x)) x.forEach(walk);
+    else if (x && typeof x === 'object') Object.assign(out, x);
+  };
+  walk(v);
+  return out;
+}
+
+/** Turn Yahoo's {count, "0": {...}, "1": {...}} into an array of the inner values. */
+export function list(v: unknown, key: string): unknown[] {
+  if (!v || typeof v !== 'object') return [];
+  const o = v as Any;
+  return Object.keys(o).filter((k) => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b)).map((k) => (o[k] as Any)?.[key]).filter(Boolean);
+}
+
+const num = (v: unknown) => (v === undefined || v === null || v === '' ? 0 : Number(v));
+
+export interface YTeam {
+  key: string; id: number; name: string; manager: string; divisionId: number | null;
+  wins: number; losses: number; ties: number; pf: number; pa: number; rank: number | null; streak: string;
+  faabBalance: number | null; clinched: boolean;
+}
+
+function parseTeam(raw: unknown): YTeam {
+  const parts = Array.isArray(raw) ? raw : [raw];
+  const meta = flat(parts[0]);
+  const rest = flat(parts.slice(1));
+  const st = (rest.team_standings || {}) as Any;
+  const ot = (st.outcome_totals || {}) as Any;
+  const streak = (st.streak || {}) as Any;
+  const managers = list(meta.managers, 'manager') as Any[];
+  return {
+    key: String(meta.team_key || ''),
+    id: num(meta.team_id),
+    name: String(meta.name || ''),
+    manager: String(managers[0]?.nickname || ''),
+    divisionId: meta.division_id !== undefined ? num(meta.division_id) : null,
+    wins: num(ot.wins), losses: num(ot.losses), ties: num(ot.ties),
+    pf: num(st.points_for ?? (rest.team_points as Any)?.total), pa: num(st.points_against),
+    rank: st.rank !== undefined && st.rank !== '' ? num(st.rank) : null,
+    streak: streak.type ? `${String(streak.type).startsWith('w') ? 'W' : String(streak.type).startsWith('l') ? 'L' : 'T'}-${num(streak.value)}` : '',
+    faabBalance: meta.faab_balance !== undefined ? num(meta.faab_balance) : null,
+    clinched: num(meta.clinched_playoffs) === 1,
+  };
+}
+
+export async function fetchLeague() {
+  const key = leagueKey();
+  const [standingsJson, settingsJson, teamsJson] = await Promise.all([
+    yahooGet(`league/${key}/standings`),
+    yahooGet(`league/${key}/settings`),
+    yahooGet(`league/${key}/teams`),
+  ]);
+  const sl = (standingsJson as Any).fantasy_content as Any;
+  const league = (sl.league as unknown[]) || [];
+  const meta = flat(league[0]);
+  const standings = flat(league.slice(1)).standings as unknown;
+  const teamsList = list(flat(standings).teams, 'team').map(parseTeam);
+
+  // FAAB balances and divisions live on the plain teams resource.
+  const tl = ((teamsJson as Any).fantasy_content as Any).league as unknown[];
+  const teamsMeta = list(flat(tl.slice(1)).teams, 'team').map(parseTeam);
+  const byKey = new Map(teamsMeta.map((t) => [t.key, t]));
+  const teams = teamsList.map((t) => {
+    const m = byKey.get(t.key);
+    return { ...t, faabBalance: t.faabBalance ?? m?.faabBalance ?? null, divisionId: t.divisionId ?? m?.divisionId ?? null, manager: t.manager || m?.manager || '' };
+  });
+
+  const setl = ((settingsJson as Any).fantasy_content as Any).league as unknown[];
+  const settings = flat(flat(setl.slice(1)).settings);
+  const divisions = (list(settings.divisions, 'division') as Any[]).map((d) => ({ id: num(d.division_id), name: String(d.name || '') }));
+
+  return {
+    name: String(meta.name || ''),
+    season: num(meta.season),
+    currentWeek: num(meta.current_week),
+    startWeek: num(meta.start_week),
+    endWeek: num(meta.end_week),
+    isFinished: num(meta.is_finished) === 1,
+    playoffStartWeek: num(settings.playoff_start_week),
+    usesFaab: String(settings.uses_faab) === '1',
+    divisions,
+    teams,
+  };
+}
+
+export interface YMatchup { week: number; teams: { key: string; name: string; points: number; projected: number }[]; isPlayoffs: boolean; isConsolation: boolean }
+
+export async function fetchScoreboard(week?: number): Promise<{ week: number; matchups: YMatchup[] }> {
+  const key = leagueKey();
+  const j = await yahooGet(`league/${key}/scoreboard${week ? `;week=${week}` : ''}`);
+  const league = (((j as Any).fantasy_content as Any).league as unknown[]) || [];
+  const sb = flat(flat(league.slice(1)).scoreboard);
+  const w = num(sb.week);
+  const matchups = list(flat(sb['0'] ? sb['0'] : sb).matchups ?? (sb as Any).matchups, 'matchup').map((m) => {
+    const mm = flat(m);
+    const teams = list(flat(mm['0'] ?? mm).teams ?? mm.teams, 'team').map((t) => {
+      const parts = t as unknown[];
+      const meta = flat(parts[0]);
+      const rest = flat(parts.slice(1));
+      return {
+        key: String(meta.team_key || ''), name: String(meta.name || ''),
+        points: num((rest.team_points as Any)?.total), projected: num((rest.team_projected_points as Any)?.total),
+      };
+    });
+    return { week: num(mm.week) || w, teams, isPlayoffs: num(mm.is_playoffs) === 1, isConsolation: num(mm.is_consolation) === 1 };
+  });
+  return { week: w, matchups };
+}
+
+export interface YTransaction { key: string; type: string; timestamp: number; faabBid: number | null; players: { name: string; type: string; destTeam: string; sourceType: string }[] }
+
+export async function fetchTransactions(count = 60): Promise<YTransaction[]> {
+  const key = leagueKey();
+  const j = await yahooGet(`league/${key}/transactions;types=add,trade;count=${count}`);
+  const league = (((j as Any).fantasy_content as Any).league as unknown[]) || [];
+  const tx = list(flat(league.slice(1)).transactions, 'transaction');
+  return tx.map((t) => {
+    const parts = t as unknown[];
+    const meta = flat(parts[0]);
+    const playersObj = flat(parts.slice(1)).players;
+    const players = list(playersObj, 'player').map((p) => {
+      const pp = p as unknown[];
+      const pm = flat(pp[0]);
+      const td = flat(flat(pp.slice(1)).transaction_data);
+      return {
+        name: String(((pm.name as Any) || {}).full || ''),
+        type: String(td.type || ''),
+        destTeam: String(td.destination_team_name || ''),
+        sourceType: String(td.source_type || ''),
+      };
+    });
+    return {
+      key: String(meta.transaction_key || ''), type: String(meta.type || ''), timestamp: num(meta.timestamp) * 1000,
+      faabBid: meta.faab_bid !== undefined ? num(meta.faab_bid) : null, players,
+    };
+  });
+}

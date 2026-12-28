@@ -1,5 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { getDatabase } from "firebase/database";
+import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
     apiKey: "AIzaSyDlp_b-jKX3H34SwjEuKf34YOANMUKuVY4",
@@ -13,3 +14,4 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const db = getDatabase(app, "https://jms-ffl-default-rtdb.firebaseio.com/");
+export const auth = getAuth(app);

@@ -1,0 +1,130 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "draftState": {
+      ".read": true,
+      "teamPins": {
+        ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) && !newData.exists()"
+      }
+    },
+    "draftChat": {
+      ".read": true
+    },
+    "sessions": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "team": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['teamId', 'pin']) && newData.child('teamId').isNumber() && newData.child('pin').val() === newData.parent().parent().parent().child('secrets/pins').child(newData.child('teamId').val() + '').val()"
+        },
+        "commish": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.child('pin').isString() && newData.child('pin').val() === root.child('secrets/commishPin').val()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "secrets": {
+      "pins": {
+        "$teamId": {
+          ".write": "(auth != null && !data.exists() && $teamId.matches(/^([1-9]|1[0-2])$/)) || ((auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) && !newData.exists())",
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6,8}$/)"
+        }
+      },
+      "commishPin": {
+        ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) && newData.exists()",
+        ".validate": "newData.isString() && newData.val().length >= 6"
+      }
+    },
+    "pinStatus": {
+      ".read": true,
+      "$teamId": {
+        ".write": "(auth != null && newData.val() === true && newData.parent().parent().child('secrets/pins').child($teamId).exists()) || ((auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) && !newData.exists())"
+      }
+    },
+    "league": {
+      ".read": true,
+      ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val())",
+      "proposals": {
+        "$pid": {
+          ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) || ((auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && !data.exists() && newData.child('submitterTeamId').val() === root.child('sessions').child(auth.uid).child('team/teamId').val() && newData.child('status').val() === 'pending' && !newData.child('votes').exists())",
+          ".validate": "newData.hasChildren(['title', 'description', 'submitterTeamId', 'status']) && newData.child('title').isString() && newData.child('title').val().length <= 120 && newData.child('description').isString() && newData.child('description').val().length <= 5000",
+          "votes": {
+            "$teamId": {
+              ".write": "(auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && root.child('sessions').child(auth.uid).child('team/teamId').val() + '' === $teamId && root.child('league/votingOpen').val() === true && data.parent().parent().child('status').val() === 'approved'",
+              ".validate": "newData.val() === 'approve' || newData.val() === 'reject'"
+            }
+          }
+        }
+      }
+    },
+    "seasons": {
+      "$year": {
+        "draftState": {
+          ".read": true,
+          ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val())",
+          "picks": {
+            "$i": {
+              "player": {
+                ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) || ((auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && data.parent().child('teamId').val() === root.child('sessions').child(auth.uid).child('team/teamId').val() && !data.exists() && newData.exists() && root.child('league/paid').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val() === true && (root.child('seasons').child($year).child('draftState/turn').child('active').val() === true || root.child('seasons').child($year).child('draftState/turn').child('index').val() >= root.child('seasons').child($year).child('draftState/totalPicks').val()) && root.child('seasons').child($year).child('draftState/isVotingPhase').val() !== true && data.parent().child('pickNumber').val() <= root.child('seasons').child($year).child('draftState/turn').child('index').val() + 1)",
+                ".validate": "newData.hasChildren(['id', 'name', 'position']) && newData.parent().parent().parent().parent().child('drafted').child(newData.child('id').val()).val() + '' === $i"
+              }
+            }
+          },
+          "turn": {
+            ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) || ((auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && data.child('active').val() === true && (newData.child('active').val() === true || newData.child('index').val() >= root.child('seasons').child($year).child('draftState/totalPicks').val()) && newData.child('index').val() > data.child('index').val() && (newData.child('active').val() === false || (newData.child('deadline').val() <= now + (root.child('seasons').child($year).child('draftState/defaultPickTime').val() * 1000) + 5000 && newData.child('deadline').val() >= now + (root.child('seasons').child($year).child('draftState/defaultPickTime').val() * 1000) - 5000)) && (newData.child('index').val() === data.child('index').val() + 1 || newData.parent().child('picks').child((newData.child('index').val() - 1) + '').child('player').exists()) && (now >= data.child('deadline').val() - 2000 || newData.parent().child('picks').child(data.child('index').val() + '').child('player').exists()))",
+            ".validate": "newData.hasChildren(['index', 'active']) && newData.child('index').isNumber()"
+          },
+          "teams": {
+            "$idx": {
+              "name": {
+                ".write": "(auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && data.parent().child('id').val() === root.child('sessions').child(auth.uid).child('team/teamId').val()",
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+              }
+            }
+          }
+        },
+        "drafted": {
+          ".read": true,
+          ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val())",
+          "$pid": {
+            ".write": "(auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && !data.exists() && newData.exists() && newData.parent().parent().child('draftState/picks').child(newData.val() + '').child('player/id').val() === $pid"
+          }
+        },
+        "chat": {
+          ".read": true,
+          "$mid": {
+            ".write": "(auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && !data.exists() && newData.child('teamId').val() === root.child('sessions').child(auth.uid).child('team/teamId').val()",
+            ".validate": "newData.hasChildren(['teamId', 'text', 'timestamp']) && newData.child('text').isString() && newData.child('text').val().length <= 500 && newData.child('timestamp').val() <= now + 60000"
+          }
+        },
+        "keeperSettings": {
+          ".read": true,
+          ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val())"
+        },
+        "keeperStatus": {
+          ".read": true,
+          "$teamId": {
+            ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) || ((auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && root.child('sessions').child(auth.uid).child('team/teamId').val() + '' === $teamId && now < root.child('seasons').child($year).child('keeperSettings/deadline').val())"
+          }
+        },
+        "keeperRequests": {
+          ".read": true,
+          "$teamId": {
+            ".write": "((auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) && !newData.exists()) || ((auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && root.child('sessions').child(auth.uid).child('team/teamId').val() + '' === $teamId && now < root.child('seasons').child($year).child('keeperSettings/deadline').val())"
+          }
+        },
+        "keepers": {
+          ".read": "now > root.child('seasons').child($year).child('keeperSettings/deadline').val()",
+          "$teamId": {
+            ".read": "((auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && root.child('sessions').child(auth.uid).child('team/teamId').val() + '' === $teamId) || now > root.child('seasons').child($year).child('keeperSettings/deadline').val() || ((auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) && root.child('seasons').child($year).child('keeperRequests').child($teamId).val() === true)",
+            ".write": "((auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && root.child('sessions').child(auth.uid).child('team/teamId').val() + '' === $teamId && now < root.child('seasons').child($year).child('keeperSettings/deadline').val()) || ((auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) && (now > root.child('seasons').child($year).child('keeperSettings/deadline').val() || root.child('seasons').child($year).child('keeperRequests').child($teamId).val() === true))"
+          }
+        }
+      }
+    }
+  }
+}
