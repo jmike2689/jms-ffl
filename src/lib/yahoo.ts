@@ -60,7 +60,8 @@ export async function myLeagues(): Promise<{ leagueKey: string; leagueId: string
 
 export function authorizeUrl(state: string) {
   const e = yahooEnv();
-  const p = new URLSearchParams({ client_id: e.clientId, redirect_uri: e.redirectUri, response_type: 'code', language: 'en-us', state });
+  // fspt-r = Fantasy Sports read. Without it Yahoo issues a token that can't read leagues.
+  const p = new URLSearchParams({ client_id: e.clientId, redirect_uri: e.redirectUri, response_type: 'code', scope: 'fspt-r', language: 'en-us', state });
   return `${AUTH_URL}?${p.toString()}`;
 }
 
