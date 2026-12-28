@@ -5,12 +5,15 @@ const TOKEN_URL = 'https://api.login.yahoo.com/oauth2/get_token';
 const AUTH_URL = 'https://api.login.yahoo.com/oauth2/request_auth';
 const API_BASE = 'https://fantasysports.yahooapis.com/fantasy/v2';
 
+// Trimmed so a stray space or line break pasted into Vercel doesn't break the login.
+const env = (k: string) => (process.env[k] || '').trim();
+
 export const yahooEnv = () => ({
-  clientId: process.env.YAHOO_CLIENT_ID || '',
-  clientSecret: process.env.YAHOO_CLIENT_SECRET || '',
-  refreshToken: process.env.YAHOO_REFRESH_TOKEN || '',
-  leagueId: process.env.YAHOO_LEAGUE_ID || '520731',
-  redirectUri: process.env.YAHOO_REDIRECT_URI || 'https://www.jmsffl.com/api/yahoo/callback',
+  clientId: env('YAHOO_CLIENT_ID'),
+  clientSecret: env('YAHOO_CLIENT_SECRET'),
+  refreshToken: env('YAHOO_REFRESH_TOKEN'),
+  leagueId: env('YAHOO_LEAGUE_ID') || '520731',
+  redirectUri: env('YAHOO_REDIRECT_URI') || 'https://www.jmsffl.com/api/yahoo/callback',
 });
 
 export const isYahooConfigured = () => {
