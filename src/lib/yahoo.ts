@@ -21,7 +21,42 @@ export const isYahooConfigured = () => {
   return !!(e.clientId && e.clientSecret && e.refreshToken);
 };
 
-export const leagueKey = () => `nfl.l.${yahooEnv().leagueId}`;
+let resolvedKey: string | null = null;
+
+/**
+ * The league's full Yahoo key (like "461.l.520731"). Looked up from the connected account's NFL leagues,
+ * because the "nfl.l.<id>" shortcut can be refused. YAHOO_LEAGUE_KEY overrides the lookup.
+ */
+export async function leagueKey(): Promise<string> {
+  const forced = (process.env.YAHOO_LEAGUE_KEY || '').trim();
+  if (forced) return forced;
+  if (resolvedKey) return resolvedKey;
+  const mine = await myLeagues();
+  const id = yahooEnv().leagueId;
+  const hit = mine.filter((l) => l.leagueId === id).sort((a, b) => b.season - a.season)[0];
+  if (!hit) throw new Error(`League ${id} was not found in the connected Yahoo account's NFL leagues. Connect Yahoo with the account that's in the league.`);
+  resolvedKey = hit.leagueKey;
+  return resolvedKey;
+}
+
+/** NFL leagues the connected Yahoo account belongs to (all seasons Yahoo returns). */
+export async function myLeagues(): Promise<{ leagueKey: string; leagueId: string; name: string; season: number }[]> {
+  const j = await yahooGet('users;use_login=1/games;game_codes=nfl/leagues');
+  const users = ((j as Any).fantasy_content as Any)?.users;
+  const out: { leagueKey: string; leagueId: string; name: string; season: number }[] = [];
+  for (const u of list(users, 'user')) {
+    const games = flat(u).games;
+    for (const g of list(games, 'game')) {
+      const gameParts = g as unknown[];
+      const leagues = flat(gameParts.slice(1)).leagues;
+      for (const l of list(leagues, 'league')) {
+        const m = flat(l);
+        out.push({ leagueKey: String(m.league_key || ''), leagueId: String(m.league_id || ''), name: String(m.name || ''), season: num(m.season) });
+      }
+    }
+  }
+  return out;
+}
 
 export function authorizeUrl(state: string) {
   const e = yahooEnv();
@@ -70,7 +105,11 @@ export async function yahooGet(path: string): Promise<unknown> {
   let token = await accessToken();
   let res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
   if (res.status === 401) { cached = null; token = await accessToken(); res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }); }
-  if (!res.ok) throw new Error(`Yahoo API ${res.status} for ${path}`);
+  if (!res.ok) {
+    const body = (await res.text().catch(() => '')).replace(/\s+/g, ' ');
+    const desc = /<description>([^<]+)<\/description>/.exec(body)?.[1] || /"description"\s*:\s*"([^"]+)"/.exec(body)?.[1] || body.slice(0, 160);
+    throw new Error(`Yahoo API ${res.status} for ${path}${desc ? `: ${desc}` : ''}`);
+  }
   return res.json();
 }
 
@@ -129,7 +168,7 @@ function parseTeam(raw: unknown): YTeam {
 }
 
 export async function fetchLeague() {
-  const key = leagueKey();
+  const key = await leagueKey();
   const [standingsJson, settingsJson, teamsJson] = await Promise.all([
     yahooGet(`league/${key}/standings`),
     yahooGet(`league/${key}/settings`),
@@ -171,7 +210,7 @@ export async function fetchLeague() {
 export interface YMatchup { week: number; teams: { key: string; name: string; points: number; projected: number }[]; isPlayoffs: boolean; isConsolation: boolean }
 
 export async function fetchScoreboard(week?: number): Promise<{ week: number; matchups: YMatchup[] }> {
-  const key = leagueKey();
+  const key = await leagueKey();
   const j = await yahooGet(`league/${key}/scoreboard${week ? `;week=${week}` : ''}`);
   const league = (((j as Any).fantasy_content as Any).league as unknown[]) || [];
   const sb = flat(flat(league.slice(1)).scoreboard);
@@ -195,7 +234,7 @@ export async function fetchScoreboard(week?: number): Promise<{ week: number; ma
 export interface YTransaction { key: string; type: string; timestamp: number; faabBid: number | null; players: { name: string; type: string; destTeam: string; sourceType: string }[] }
 
 export async function fetchTransactions(count = 60): Promise<YTransaction[]> {
-  const key = leagueKey();
+  const key = await leagueKey();
   const j = await yahooGet(`league/${key}/transactions;types=add,trade;count=${count}`);
   const league = (((j as Any).fantasy_content as Any).league as unknown[]) || [];
   const tx = list(flat(league.slice(1)).transactions, 'transaction');
