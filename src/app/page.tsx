@@ -36,6 +36,8 @@ const POSITION_COLORS: Record<string, { bg: string; text: string; border: string
 // --- COMMISSIONER SECRET PIN ---
 const COMMISSIONER_PIN = '0021';
 const BUY_IN_AMOUNT = 25;
+const LEAGUE_SIZE = 12;
+const DRAFT_DATE = new Date('2026-09-07T12:30:00-05:00');
 
 interface Player {
   id: string;
@@ -104,20 +106,21 @@ const getSplitName = (fullName: string) => {
 };
 
 export default function FantasyDraftApp() {
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(false);
-  const [targetDate] = useState<Date>(new Date('2026-09-07T12:30:00-05:00'));
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => Date.now() >= DRAFT_DATE.getTime());
+  const [targetDate] = useState<Date>(DRAFT_DATE);
+  const [hasLoadedDraft, setHasLoadedDraft] = useState<boolean>(false);
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
   const [isLoadingAPI, setIsLoadingAPI] = useState<boolean>(true);
 
   // --- League Settings State ---
   const [totalRounds, setTotalRounds] = useState<number>(15);
-  const [teams, setTeams] = useState<Team[]>(generateTeams(10));
+  const [teams, setTeams] = useState<Team[]>(generateTeams(LEAGUE_SIZE));
   const [teamPins, setTeamPins] = useState<Record<number, string>>({});
   const [paidTeams, setPaidTeams] = useState<Record<number, boolean>>({});
 
   const [tempRounds, setTempRounds] = useState<number>(15);
-  const [tempTeams, setTempTeams] = useState<Team[]>(generateTeams(10));
-  const [customOrder, setCustomOrder] = useState<number[][]>(generateDefaultOrder(10, 15));
+  const [tempTeams, setTempTeams] = useState<Team[]>(generateTeams(LEAGUE_SIZE));
+  const [customOrder, setCustomOrder] = useState<number[][]>(generateDefaultOrder(LEAGUE_SIZE, 15));
   const [editingRound, setEditingRound] = useState<number>(1);
 
   const [players, setPlayers] = useState<Player[]>([]);
@@ -259,6 +262,7 @@ export default function FantasyDraftApp() {
     const draftRef = ref(db, 'draftState');
     const unsubscribe = onValue(draftRef, (snapshot) => {
       const data = snapshot.val();
+      setHasLoadedDraft(true);
       if (data) {
         if (data.picks) setPicks(data.picks);
         if (data.teams) setTeams(data.teams);
@@ -293,6 +297,9 @@ export default function FantasyDraftApp() {
       } else {
         initializeBoard(teams, totalRounds, customOrder, defaultPickTime);
       }
+    }, (error) => {
+      console.error('Failed to load draft state:', error);
+      setHasLoadedDraft(true);
     });
     return () => unsubscribe();
   }, []);
@@ -1015,6 +1022,16 @@ export default function FantasyDraftApp() {
       </div>
     );
   };
+
+  // --- LOADING SCREEN (wait for Firebase so placeholder teams/pot never flash) ---
+  if (!hasLoadedDraft) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-400 flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
+        <p className="text-sm font-semibold">Loading JM&apos;s FFL...</p>
+      </div>
+    );
+  }
 
   // --- LOCK SCREEN RENDER ---
   if (!isUnlocked) {
