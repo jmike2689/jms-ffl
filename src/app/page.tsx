@@ -3,12 +3,26 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Trophy, Clock, Users, Settings, Play, Pause,
-  RotateCcw, Search, Lock, Unlock, ShieldAlert, Loader2, Wifi, Trash2, Save, Download, X, Copy, ArrowRightLeft, Volume2, VolumeX, UserCheck, KeyRound, MessageSquare, Send, ShieldCheck, Edit2, BookOpen, Camera, DollarSign, CheckCircle2, AlertTriangle, FileText, ThumbsUp, ThumbsDown, ListChecks
+  RotateCcw, Search, Lock, Unlock, ShieldAlert, Loader2, Wifi, Trash2, Save, Download, X, Copy, ArrowRightLeft, Volume2, VolumeX, UserCheck, KeyRound, MessageSquare, Send, ShieldCheck, Edit2, BookOpen, Camera, DollarSign, CheckCircle2, AlertTriangle, FileText, ThumbsUp, ThumbsDown, ListChecks, ExternalLink
 } from 'lucide-react';
 import { db } from './firebase';
 import { ref, onValue, set, push, update } from 'firebase/database';
 import confetti from 'canvas-confetti';
 import { toPng } from 'html-to-image';
+
+const BYLAWS_DOC_URL = 'https://docs.google.com/document/d/1pA46k600Cd8V_FRVj3I6cZjhc4f5fVi1oVPpOHlQM5g/edit?usp=sharing';
+
+const BYLAWS_SUMMARY: [string, string][] = [
+  ['Entry fee', '$25, due 10 days before the draft'],
+  ['Prize pool', '$300 (1st $175, 2nd $75, 3rd $50)'],
+  ['Playoffs', 'Weeks 15, 16 and 17. 6-team Championship Bracket and 6-team Loser Bracket'],
+  ['Draft order', "Set by the previous year's bracket results. Loser Bracket picks 1 to 6"],
+  ['Keepers', '2 mandatory keepers in a keeper season, placed by where each player was acquired'],
+  ['Reset years', 'Every three years (2022, 2025, 2028, etc.)'],
+  ['Waivers', 'FAAB, $150 budget for the season'],
+  ['Trades', 'Accepted on Yahoo at least 24 hours before game time; 24-hour review period'],
+  ['Draft', 'Live and in person on jmsffl.com'],
+];
 
 const POSITION_COLORS: Record<string, { bg: string; text: string; border: string; badge: string }> = {
   QB: { bg: 'bg-red-950/90', text: 'text-red-200', border: 'border-red-600', badge: 'bg-red-600 text-white' },
@@ -802,82 +816,24 @@ export default function FantasyDraftApp() {
             </button>
           </div>
           <div className="p-6 overflow-y-auto space-y-4 text-slate-300 text-sm leading-relaxed">
-            <h4 className="font-bold text-white text-base">Article I, Agreement to the By-laws</h4>
-            <p>By providing the entry fee, it is understood that you have read the By-laws below and you are agreeing to them. It is also understood that you are aware of the roster positions, settings and scoring setup for the current league year.</p>
-
-            <h4 className="font-bold text-white text-base">Article II, League Entry</h4>
-            <p>Entry Fee: $25. Dues are required no later than 10 days before the draft date. Failure to pay by the deadline (10 days before draft day) will lead to your replacement in the league. The Commissioner will take over managing the delinquent teams and is responsible for finding a replacement team.</p>
-
-            <h4 className="font-bold text-white text-base">Article III, Prize Payout Structure</h4>
-            <p>Total prize pool is $300. The league awards cash prizes to the top 3 teams who reach the Championship Playoff Bracket. Here is how we will award the winning teams:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>1st: $175</li>
-              <li>2nd: $75</li>
-              <li>3rd: $50</li>
+            <p>The official league By-laws live in one Google Doc. Here are the basics at a glance:</p>
+            <ul className="space-y-2">
+              {BYLAWS_SUMMARY.map(([label, rule]) => (
+                <li key={label} className="flex flex-col sm:flex-row sm:gap-3 border-b border-slate-800 pb-2">
+                  <span className="font-semibold text-white sm:w-32 shrink-0">{label}</span>
+                  <span>{rule}</span>
+                </li>
+              ))}
             </ul>
-
-            <h4 className="font-bold text-white text-base">Article IV, Playoff Configuration</h4>
-            <p>Our league will implement a 6-team Championship Playoff Bracket. The top 6 teams will be determined first by win/loss record and total points will be used as a tie breaker if necessary. We will also implement a 6-team Loser Playoff Bracket. The final standings of the Loser Bracket will determine the top 6 draft positions in the following year’s fantasy draft. Playoffs are Weeks 15, 16 & 17.</p>
-
-            <h4 className="font-bold text-white text-base">Article V, Determining Draft Order</h4>
-            <p>Starting for League Year 2020-2021, the draft position for each fantasy team will be determined based on Championship/Loser playoff results from the previous year. If there is a Supplemental Draft, that order will be determined by previous year standings.</p>
-            <p className="font-semibold text-white mt-2">LOSER BRACKET RESULTS:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>1st Place Finish = 1st Draft Position</li>
-              <li>2nd Place Finish = 2nd Draft Position</li>
-              <li>3rd Place Finish = 3rd Draft Position</li>
-              <li>4th Place Finish = 4th Draft Position</li>
-              <li>5th Place Finish = 5th Draft Position</li>
-              <li>6th Place Finish = 6th Draft Position</li>
-            </ul>
-            <p className="font-semibold text-white mt-2">CHAMPIONSHIP BRACKET RESULTS:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>6th Place Finish = 7th Draft Position</li>
-              <li>5th Place Finish = 8th Draft Position</li>
-              <li>4th Place Finish = 9th Draft Position</li>
-              <li>3rd Place Finish = 10th Draft Position</li>
-              <li>2nd Place Finish = 11th Draft Position</li>
-              <li>1st Place Finish = 12th Draft Position</li>
-            </ul>
-            <p className="mt-2">Any new teams which join the league will draft in the position of the team they are taking over.</p>
-            <p className="mt-2"><strong className="text-white">Refresh/Reset years:</strong> The only time we will do a refresh/reset is every three years (2022, 2025, 2028, etc). During a reset year, the above draft order determination isn’t followed. All picks will be randomized and keepers are thrown back into the player pool until the next reset year.</p>
-
-            <h4 className="font-bold text-white text-base">Article VI, Keepers</h4>
-            <p>Starting for League Year 2020-2021, you will be allowed to keep a minimum of 1 and a maximum of 2 keepers. If you choose to keep the maximum (2) keepers, you will be beginning your draft in the 3rd round and not be entered in a supplemental draft. If you choose to keep the minimum (1) keeper, you will be beginning your draft in the 2nd round and will be entered into the supplemental draft. The supplemental draft order will be positioned based on how you finished the prior year starting with highest standing.</p>
-            <p className="mt-2">Keepers will be locked 10 days before the draft. You can choose your keeper as early or as late as you’d like before the deadline and can do so through the Yahoo! league page for your team by hovering over My Team &gt; Choose Keepers. Any keepers not selected by the deadline will be selected by the Commissioner. In the event you have a keeper get injured after the selection cutoff, but before the draft, you can choose another keeper or join the supplemental draft.</p>
-            <p className="mt-2"><strong className="text-white">Refresh/Reset years:</strong> During a reset year (2022, 2025, 2028, etc), keepers from the previous year aren’t kept. All picks will be randomized and keepers are thrown back into the player pool.</p>
-
-            <h4 className="font-bold text-white text-base">Article VII, Waiver Wire</h4>
-            <p>We are using FAAB (Free Agency Acquisition Bucks) this season. Each manager is given a budget to bid on unclaimed players that are on waivers. The budget will be $150 for the entirety of the season.</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>Bids are blind, so other managers can't see what your bid is.</li>
-              <li>Your bid can range from $0 to the remainder of your budget.</li>
-              <li>Highest bid at the end of the waiver period wins the player.</li>
-              <li>The winning bid is removed from that manager's budget.</li>
-              <li>Ties are broken by Continual Rolling List waiver priority.</li>
-            </ul>
-
-            <h4 className="font-bold text-white text-base">Article VIII, Trade Guidelines</h4>
-            <p>For a trade to be granted in a given week, it must be accepted through Yahoo’s site no later than 24 hours before game time of all the players in the trade. This gives all owners 24 hours to review the trade before the games begin. Any trades that are submitted through the website within 24 hours of game time will be set for the next week. Players who have already played on a given week cannot be traded until the following week as well.</p>
-            <p className="mt-2">Once accepted through Yahoo, a trade cannot be withdrawn by one party due to a player injury, suspension or any other unforeseen circumstance. The only way a trade can be voided is if it is withdrawn by BOTH parties before the trade is granted. During the 24-hour trade acceptance period, all owners (except those involved in the trade) will be given the opportunity to veto the trade. However, those owners who choose to veto the trade MUST make a valid case to the Commissioner for why the trade should not be granted. Final decision will be made by the Commissioner.</p>
-
-            <h4 className="font-bold text-white text-base">Article IX, Draft Day</h4>
-            <p>We will be using www.jmsffl.com to perform the live draft (Subject to change seasonally). You must be present, in person, to take part in the live draft. If you cannot attend the draft in person, you will forfeit your rights to the team. The Commissioner will take over the team and be responsible for finding a replacement team before draft day.</p>
-            <p className="font-semibold text-white mt-2">EXCEPTIONS:</p>
-            <ol className="list-decimal pl-5 space-y-1">
-              <li>You live more than 2 hours away</li>
-              <li>You will be traveling during the day and advance notice was given</li>
-              <li>Acts of God</li>
-            </ol>
-
-            <h4 className="font-bold text-white text-base">Article X, Creating New League Rules</h4>
-            <p>When a league dispute arises which has not been addressed in the leagues By-laws, a discussion will ensue on possible resolutions to the dispute. Based on these discussions, the Commissioner will create a poll so that owners can vote on an appropriate course of action. The league will follow the course of action based on the league votes. Also, a new rule will be created in the By-laws based on the results of the poll so that similar disputes will be resolved in the same manner.</p>
-
-            <h4 className="font-bold text-white text-base">Article XI, Refunds, Desertion, Violations</h4>
-            <p>Refunds will not be granted if By-laws are broken or there is desertion of a team.</p>
-
-            <h4 className="font-bold text-white text-base">Article XII</h4>
-            <p>The title/role of Commissioner is non-transferable.</p>
+            <a
+              href={BYLAWS_DOC_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl transition"
+            >
+              <ExternalLink className="w-4 h-4" /> Read the Full By-laws
+            </a>
+            <p className="text-xs text-slate-500 text-center">Opens the official JMs FFL By-laws in Google Docs (view only).</p>
           </div>
         </div>
       </div>
