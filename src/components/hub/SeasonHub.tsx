@@ -11,6 +11,7 @@ import { CommishModal, LoginModal } from '../LoginModal';
 import { Ballot, ProposalModal } from '../Proposals';
 import { HubCard } from './common';
 import { DraftLottery } from './DraftLottery';
+import { Champions } from './Champions';
 import { CommishColumn } from './Column';
 import { FaabLedger, FilmRoom, PowerRankings } from './Editorial';
 import { LeagueAdmin } from './LeagueAdmin';
@@ -63,7 +64,7 @@ export function SeasonHub() {
   const toTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
   const seasons = Array.from({ length: Math.max(1, currentSeason - ARCHIVE_SEASON + 1) }, (_, i) => currentSeason - i);
-  const nav = [['#top', 'Home'], ['#standings', 'Standings'], ['#matchups', 'Matchups'], ['#lottery', 'Lottery'], ['#power', 'Power Rankings'], ['#faab', 'FAAB'], ['#film', 'Film Room'], ['#rules', 'Rules']];
+  const nav = [['#top', 'Home'], ['#standings', 'Standings'], ['#matchups', 'Matchups'], ['#lottery', 'Lottery'], ['#power', 'Power Rankings'], ['#faab', 'FAAB'], ['#film', 'Film Room'], ['#champions', 'Champions'], ['#rules', 'Rules']];
 
   return (
     <div id="top" className="min-h-screen bg-slate-950 text-slate-100">
@@ -109,6 +110,8 @@ export function SeasonHub() {
           <FaabLedger teams={teams} isCommish={isCommish} />
           <FilmRoom isCommish={isCommish} />
         </div>
+
+        <Champions isCommish={isCommish} />
 
         <div id="rules" className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <HubCard title="League Bylaws" icon={<BookOpen className="w-4 h-4 text-amber-400" />}>
