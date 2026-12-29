@@ -1,6 +1,8 @@
 // Server-only helpers for the Yahoo Fantasy Sports API (read-only).
 // Credentials come from environment variables set in Vercel; nothing here is sent to the browser.
 
+import type { RMove, RPlayer, RTeam, RTransaction } from './rosterTypes';
+
 const TOKEN_URL = 'https://api.login.yahoo.com/oauth2/get_token';
 const AUTH_URL = 'https://api.login.yahoo.com/oauth2/request_auth';
 const API_BASE = 'https://fantasysports.yahooapis.com/fantasy/v2';
@@ -260,4 +262,72 @@ export async function fetchTransactions(count = 60): Promise<YTransaction[]> {
       faabBid: meta.faab_bid !== undefined ? num(meta.faab_bid) : null, players,
     };
   });
+}
+
+// ---------- Rosters and the full transaction log (Roster Room) ----------
+
+function parsePlayerMeta(raw: unknown): Omit<RPlayer, 'slot'> {
+  const parts = Array.isArray(raw) ? raw : [raw];
+  const m = flat(parts[0]);
+  return {
+    key: String(m.player_key || ''),
+    name: String(((m.name as Any) || {}).full || ''),
+    pos: String(m.display_position || m.primary_position || ''),
+    nfl: String(m.editorial_team_abbr || '').toUpperCase(),
+  };
+}
+
+/** Every team's current roster in one call, plus each team's move and trade counts. */
+export async function fetchRosters(): Promise<{ week: number; teams: RTeam[] }> {
+  const key = await leagueKey();
+  const j = await yahooGet(`league/${key}/teams/roster`);
+  const league = (((j as Any).fantasy_content as Any).league as unknown[]) || [];
+  let week = 0;
+  const teams = list(flat(league.slice(1)).teams, 'team').map((t) => {
+    const parts = t as unknown[];
+    const meta = flat(parts[0]);
+    const roster = flat(flat(parts.slice(1)).roster);
+    week = week || num(roster.week);
+    const playersObj = flat(roster['0'] ?? roster).players ?? roster.players;
+    const roster_: RPlayer[] = list(playersObj, 'player').map((p) => {
+      const pp = p as unknown[];
+      const sel = flat(flat(pp.slice(1)).selected_position);
+      return { ...parsePlayerMeta(pp), slot: String(sel.position || '') };
+    });
+    return {
+      key: String(meta.team_key || ''), id: num(meta.team_id), name: String(meta.name || ''),
+      manager: String((list(meta.managers, 'manager') as Any[])[0]?.nickname || ''),
+      moves: num(meta.number_of_moves), trades: num(meta.number_of_trades),
+      faabBalance: meta.faab_balance !== undefined ? num(meta.faab_balance) : null,
+      roster: roster_,
+    };
+  });
+  return { week, teams };
+}
+
+/** The whole season's adds, drops and trades (Yahoo returns up to 500 per call; pages past that). */
+export async function fetchAllTransactions(): Promise<RTransaction[]> {
+  const key = await leagueKey();
+  const out: RTransaction[] = [];
+  for (let start = 0; start < 3000; start += 500) {
+    const j = await yahooGet(`league/${key}/transactions;types=add,drop,trade;start=${start};count=500`);
+    const league = (((j as Any).fantasy_content as Any).league as unknown[]) || [];
+    const tx = list(flat(league.slice(1)).transactions, 'transaction');
+    tx.forEach((t) => {
+      const parts = t as unknown[];
+      const meta = flat(parts[0]);
+      if (meta.status && meta.status !== 'successful') return;
+      const players: RMove[] = list(flat(parts.slice(1)).players, 'player').map((p) => {
+        const pp = p as unknown[];
+        const td = flat(flat(pp.slice(1)).transaction_data);
+        return {
+          ...parsePlayerMeta(pp), type: String(td.type || ''),
+          destTeamKey: String(td.destination_team_key || ''), sourceTeamKey: String(td.source_team_key || ''), sourceType: String(td.source_type || ''),
+        };
+      });
+      out.push({ type: String(meta.type || ''), timestamp: num(meta.timestamp) * 1000, faabBid: meta.faab_bid !== undefined ? num(meta.faab_bid) : null, players });
+    });
+    if (tx.length < 500) break;
+  }
+  return out.sort((a, b) => a.timestamp - b.timestamp);
 }

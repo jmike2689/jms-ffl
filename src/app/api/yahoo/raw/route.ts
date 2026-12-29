@@ -3,7 +3,7 @@ import { isYahooConfigured, leagueKey, myLeagues, yahooGet } from '@/lib/yahoo';
 
 export const dynamic = 'force-dynamic';
 
-const ALLOWED = /^(myleagues|standings|settings|teams|scoreboard(;week=\d{1,2})?|transactions(;[a-z_]+=[a-z0-9,]+)*)$/;
+const ALLOWED = /^(myleagues|standings|settings|teams(\/roster)?|scoreboard(;week=\d{1,2})?|transactions(;[a-z_]+=[a-z0-9,]+)*)$/;
 
 /** Troubleshooting: raw Yahoo JSON for this league only (e.g. /api/yahoo/raw?r=standings). */
 export async function GET(req: NextRequest) {

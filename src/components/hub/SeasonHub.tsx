@@ -16,6 +16,7 @@ import { CommishColumn } from './Column';
 import { FaabLedger, PowerRankings } from './Editorial';
 import { LeagueAdmin } from './LeagueAdmin';
 import { Matchups } from './Matchups';
+import { RosterTurnover } from './RosterTurnover';
 import { Standings } from './Standings';
 
 function SeasonCard({ year, isCurrent }: { year: number; isCurrent: boolean }) {
@@ -47,6 +48,30 @@ function SeasonCard({ year, isCurrent }: { year: number; isCurrent: boolean }) {
   );
 }
 
+/** The section nearest the top of the screen, for highlighting the nav. */
+function useActiveSection(ids: string[]) {
+  const [active, setActive] = useState(ids[0]);
+  const key = ids.join(',');
+  useEffect(() => {
+    const onScroll = () => {
+      let cur = key.split(',')[0];
+      for (const id of key.split(',')) {
+        const el = document.getElementById(id);
+        if (el && id !== 'top' && el.getBoundingClientRect().top < 140) cur = id;
+      }
+      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) {
+        const last = key.split(',').filter((id) => document.getElementById(id)).pop();
+        if (last) cur = last;
+      }
+      setActive(cur);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [key]);
+  return active;
+}
+
 export function SeasonHub() {
   const session = useSession();
   const { myTeamId, isCommish, teams, teamName } = session;
@@ -64,12 +89,14 @@ export function SeasonHub() {
   const toTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
   const seasons = Array.from({ length: Math.max(1, currentSeason - ARCHIVE_SEASON + 1) }, (_, i) => currentSeason - i);
-  const nav = [['#top', 'Home'], ['#standings', 'Standings'], ['#matchups', 'Matchups'], ['#lottery', 'Lottery'], ['#power', 'Power Rankings'], ['#faab', 'FAAB'], ['#champions', 'Champions'], ['#rules', 'Rules']];
+  const nav = [['#top', 'Home'], ['#standings', 'Standings'], ['#matchups', 'Matchups'], ['#lottery', 'Lottery'], ['#faab', 'FAAB'], ['#power', 'Power Rankings'], ['#rosters', 'Roster Turnover'], ['#champions', 'Champions'], ['#rules', 'Rules']];
+  const active = useActiveSection(nav.map(([h]) => h.slice(1)));
+  const go = (href: string) => (e: React.MouseEvent) => { if (href === '#top') { e.preventDefault(); toTop(); } };
 
   return (
     <div id="top" className="min-h-screen bg-slate-950 text-slate-100">
       <header className="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
           <button onClick={toTop} className="flex items-center gap-3 flex-1 min-w-0 text-left" title="Back to top">
             <div className="p-2 bg-blue-600 rounded-lg"><Trophy className="w-5 h-5 text-white" /></div>
             <div className="min-w-0">
@@ -82,12 +109,24 @@ export function SeasonHub() {
           </button>
           <button onClick={() => setModal('commish')} className={`p-2 rounded-lg ${isCommish ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}`} title="Commissioner"><Settings className="w-4 h-4" /></button>
         </div>
-        <nav className="max-w-6xl mx-auto px-4 pb-2 flex gap-1 overflow-x-auto text-xs">
-          {nav.map(([href, label]) => <a key={href} href={href} onClick={href === '#top' ? (e) => { e.preventDefault(); toTop(); } : undefined} className="px-3 py-1 rounded-full bg-slate-800/60 text-slate-300 hover:text-white whitespace-nowrap">{label}</a>)}
+        {/* Phones and tablets: a swipeable row. Wide screens use the sidebar instead. */}
+        <nav className="lg:hidden max-w-7xl mx-auto px-4 pb-2 flex gap-1 overflow-x-auto text-xs">
+          {nav.map(([href, label]) => <a key={href} href={href} onClick={go(href)} className={`px-3 py-1 rounded-full whitespace-nowrap ${active === href.slice(1) ? 'bg-blue-600 text-white' : 'bg-slate-800/60 text-slate-300 hover:text-white'}`}>{label}</a>)}
+          <Link href="/rosters" className="px-3 py-1 rounded-full whitespace-nowrap bg-amber-500/15 text-amber-200">Roster Room</Link>
         </nav>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-6 space-y-5">
+      <div className="max-w-7xl mx-auto px-4 py-6 lg:flex lg:gap-6">
+      <aside className="hidden lg:block w-44 shrink-0">
+        <nav className="sticky top-24 space-y-0.5 text-sm">
+          {nav.map(([href, label]) => (
+            <a key={href} href={href} onClick={go(href)}
+              className={`block px-3 py-1.5 rounded-lg border-l-2 transition ${active === href.slice(1) ? 'border-blue-500 bg-blue-600/10 text-white font-bold' : 'border-transparent text-slate-400 hover:text-white hover:bg-slate-900'}`}>{label}</a>
+          ))}
+          <Link href="/rosters" className="mt-3 flex items-center justify-between px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 font-bold text-xs">Roster Room <ChevronRight className="w-4 h-4" /></Link>
+        </nav>
+      </aside>
+      <main className="flex-1 min-w-0 space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           <div className="lg:col-span-2"><CommishColumn isCommish={isCommish} /></div>
           <HubCard title="Draft Rooms" icon={<CalendarDays className="w-4 h-4 text-blue-400" />} subtitle="Every season's board, newest first">
@@ -109,6 +148,7 @@ export function SeasonHub() {
           <DraftLottery teams={teams} isCommish={isCommish} nextSeason={currentSeason} />
           <FaabLedger teams={teams} isCommish={isCommish} />
           <PowerRankings teams={teams} isCommish={isCommish} />
+          <RosterTurnover />
         </div>
 
         <div className="!mt-0"><Champions isCommish={isCommish} /></div>
@@ -148,6 +188,7 @@ export function SeasonHub() {
 
         <footer className="text-center text-[11px] text-slate-600 py-6">{LEAGUE_NAME}</footer>
       </main>
+      </div>
 
       {scrolled && (
         <button onClick={toTop} className="fixed bottom-5 right-5 z-40 flex items-center gap-1.5 px-4 py-3 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-2xl" aria-label="Back to top">
