@@ -42,14 +42,14 @@ export function Standings({ teams, isCommish }: { teams: Team[]; isCommish: bool
   // Live from Yahoo when connected; otherwise the commish's hand-entered table.
   const view: ViewRow[] = useMemo(() => {
     if (live && yahoo?.league) {
-      const divName = (id: number | null) => yahoo.league!.divisions.find((d) => d.id === id)?.name || (id ? `Division ${id}` : 'League');
+      const divName = (id: number | null) => (yahoo.league!.divisions.find((d) => d.id === id)?.name || (id ? `${id}` : 'League')).replace(/\s*division$/i, '');
       return yahoo.league.teams.map((t) => ({ key: t.key, name: t.name, division: divName(t.divisionId), wins: t.wins, losses: t.losses, ties: t.ties, pf: t.pf, pa: t.pa, streak: t.streak }));
     }
     return rows.map((r) => ({ key: String(r.teamId), name: name(r.teamId), division: r.division, wins: r.wins, losses: r.losses, ties: r.ties, pf: r.pf, pa: r.pa, streak: r.streak }));
   }, [live, yahoo, rows, teams]); // eslint-disable-line react-hooks/exhaustive-deps
   const ranked = useMemo(() => rankStandings(view), [view]);
   const playoffKeys = new Set(ranked.slice(0, 6).map((r) => r.key));
-  const divisions = Array.from(new Set(view.map((r) => r.division)));
+  const divisions = Array.from(new Set(view.map((r) => r.division))).sort();
   const throughWeek = live ? (yahoo?.league?.isFinished ? yahoo.league.endWeek : Math.max(1, (yahoo?.league?.currentWeek || 1) - 1)) : raw?.week;
 
   const startEdit = (v: boolean) => {
