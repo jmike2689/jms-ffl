@@ -172,6 +172,15 @@ export function FaabLedger({ teams, isCommish }: { teams: Team[]; isCommish: boo
   );
 }
 
+type YMove = NonNullable<NonNullable<ReturnType<typeof useYahoo>['data']>['transactions']>[number];
+/** The team that made a move: whoever added (or traded away), else whoever dropped. */
+function moveTeam(t: YMove) {
+  const add = t.players.find((p) => p.type === 'add');
+  if (add?.destTeam) return add.destTeam;
+  if (t.players.some((p) => p.type === 'trade')) return 'Trade:';
+  return t.players.find((p) => p.sourceTeam)?.sourceTeam || 'A team';
+}
+
 function YahooFaab({ budget }: { budget: number }) {
   const { data } = useYahoo();
   const teamsY = [...(data!.league!.teams)].sort((a, b) => (b.faabBalance ?? 0) - (a.faabBalance ?? 0));
@@ -179,7 +188,8 @@ function YahooFaab({ budget }: { budget: number }) {
     .filter((t) => t.faabBid !== null && t.players.some((p) => p.type === 'add'))
     .map((t) => ({ ...t, add: t.players.find((p) => p.type === 'add')! }));
   const biggest = [...bids].sort((a, b) => (b.faabBid ?? 0) - (a.faabBid ?? 0)).slice(0, 5);
-  const recent = [...bids].sort((a, b) => b.timestamp - a.timestamp).slice(0, 8);
+  // Every move, newest first: waiver claims, free-agent pickups, drops and trades.
+  const moves = [...(data!.transactions || [])].sort((a, b) => b.timestamp - a.timestamp).slice(0, 10);
   const spentBy = new Map<string, number>();
   bids.forEach((b) => spentBy.set(b.add.destTeam, (spentBy.get(b.add.destTeam) || 0) + (b.faabBid || 0)));
   return (
@@ -206,14 +216,26 @@ function YahooFaab({ budget }: { budget: number }) {
             ))}
           </div>
         )}
-        {recent.length > 0 && (
+        {moves.length > 0 && (
           <div>
-            <p className="text-[10px] uppercase font-black text-slate-500 mb-1">Latest claims</p>
-            {recent.map((b) => (
-              <div key={b.key} className="flex items-center gap-2 text-xs px-2 py-1">
-                <span className="text-slate-500 w-16">{new Date(b.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric' })}</span>
-                <span className="flex-1 truncate"><b className="text-white">{b.add.name}</b> <span className="text-slate-400">to {b.add.destTeam}</span></span>
-                <span className={`font-mono ${(b.faabBid ?? 0) <= 1 ? 'text-emerald-400' : 'text-slate-200'}`}>${b.faabBid}</span>
+            <p className="text-[10px] uppercase font-black text-slate-500 mb-1">Latest moves</p>
+            {moves.map((t) => (
+              <div key={t.key} className="flex items-start gap-2 text-xs px-2 py-1">
+                <span className="text-slate-500 w-14 shrink-0">{new Date(t.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric' })}</span>
+                <span className="flex-1 min-w-0">
+                  <b className="text-slate-300">{moveTeam(t)}</b>{' '}
+                  {t.players.map((p, i) => (
+                    <span key={i} className="text-slate-400">
+                      {i > 0 && ', '}
+                      <span className={p.type === 'add' ? 'text-emerald-400' : p.type === 'drop' ? 'text-red-400' : 'text-sky-400'}>
+                        {p.type === 'add' ? 'added ' : p.type === 'drop' ? 'dropped ' : ''}
+                      </span>
+                      <b className="text-white">{p.name}</b>
+                      {p.type === 'trade' && p.destTeam ? <> to {p.destTeam}</> : null}
+                    </span>
+                  ))}
+                </span>
+                <span className="font-mono text-slate-400 shrink-0">{t.faabBid !== null ? `$${t.faabBid}` : t.players.some((p) => p.type === 'add') ? 'FA' : ''}</span>
               </div>
             ))}
           </div>

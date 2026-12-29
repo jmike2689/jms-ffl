@@ -13,6 +13,7 @@ import { HubCard } from './common';
 import { DraftLottery } from './DraftLottery';
 import { FaabLedger, FilmRoom, PowerRankings, WeeklyVideo } from './Editorial';
 import { LeagueAdmin } from './LeagueAdmin';
+import { Matchups } from './Matchups';
 import { Standings } from './Standings';
 
 function SeasonCard({ year, isCurrent }: { year: number; isCurrent: boolean }) {
@@ -61,7 +62,7 @@ export function SeasonHub() {
   const toTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
   const seasons = Array.from({ length: Math.max(1, currentSeason - ARCHIVE_SEASON + 1) }, (_, i) => currentSeason - i);
-  const nav = [['#top', 'Home'], ['#standings', 'Standings'], ['#lottery', 'Lottery'], ['#power', 'Power Rankings'], ['#faab', 'FAAB'], ['#film', 'Film Room'], ['#rules', 'Rules']];
+  const nav = [['#top', 'Home'], ['#standings', 'Standings'], ['#matchups', 'Matchups'], ['#lottery', 'Lottery'], ['#power', 'Power Rankings'], ['#faab', 'FAAB'], ['#film', 'Film Room'], ['#rules', 'Rules']];
 
   return (
     <div id="top" className="min-h-screen bg-slate-950 text-slate-100">
@@ -98,6 +99,8 @@ export function SeasonHub() {
         </div>
 
         <Standings teams={teams} isCommish={isCommish} />
+
+        <Matchups />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <DraftLottery teams={teams} isCommish={isCommish} nextSeason={currentSeason} />

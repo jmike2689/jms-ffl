@@ -8,6 +8,7 @@ export interface YTeam {
   wins: number; losses: number; ties: number; pf: number; pa: number; rank: number | null; streak: string;
   faabBalance: number | null; clinched: boolean;
 }
+export interface YScoreboard { week: number; matchups: { week: number; isPlayoffs: boolean; isConsolation: boolean; status?: string; teams: { key: string; name: string; points: number; projected: number }[] }[] }
 export interface YahooHub {
   configured: boolean;
   error?: string;
@@ -16,8 +17,10 @@ export interface YahooHub {
     name: string; season: number; currentWeek: number; startWeek: number; endWeek: number; isFinished: boolean;
     playoffStartWeek: number; usesFaab: boolean; divisions: { id: number; name: string }[]; teams: YTeam[];
   };
-  scoreboard?: { week: number; matchups: { week: number; isPlayoffs: boolean; isConsolation: boolean; teams: { key: string; name: string; points: number; projected: number }[] }[] } | null;
-  transactions?: { key: string; type: string; timestamp: number; faabBid: number | null; players: { name: string; type: string; destTeam: string; sourceType: string }[] }[];
+  scoreboard?: YScoreboard | null;
+  /** The current week's matchups. */
+  current?: YScoreboard | null;
+  transactions?: { key: string; type: string; timestamp: number; faabBid: number | null; players: { name: string; type: string; destTeam: string; sourceTeam?: string; sourceType: string }[] }[];
 }
 
 let cache: { at: number; data: YahooHub } | null = null;
