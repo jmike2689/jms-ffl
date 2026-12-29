@@ -8,7 +8,7 @@ export interface YTeam {
   wins: number; losses: number; ties: number; pf: number; pa: number; rank: number | null; streak: string;
   faabBalance: number | null; clinched: boolean;
 }
-export interface YScoreboard { week: number; matchups: { week: number; isPlayoffs: boolean; isConsolation: boolean; status?: string; teams: { key: string; name: string; points: number; projected: number }[] }[] }
+export interface YScoreboard { week: number; weekStart?: string; matchups: { week: number; isPlayoffs: boolean; isConsolation: boolean; status?: string; teams: { key: string; name: string; points: number; projected: number }[] }[] }
 export interface YahooHub {
   configured: boolean;
   error?: string;

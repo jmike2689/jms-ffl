@@ -12,6 +12,7 @@ TEAMOK = (f"({AUTH} && {S}.child('team/pin').exists() && "
 SEASON = "root.child('seasons').child($year)"
 DEADLINE = f"{SEASON}.child('keeperSettings/deadline').val()"
 TURN = f"{SEASON}.child('draftState/turn')"
+PICK_LOCK = "root.child('pickem').child($season).child('lock').child($week).val()"
 TEAM_ID_RE = "$teamId.matches(/^([1-9]|1[0-2])$/)"
 
 pick_rule = (
@@ -115,6 +116,34 @@ rules = {
                         }
                     },
                 }
+            },
+        },
+
+        # --- Pick'em: managers pick matchup winners each week; picks lock at the week's first kickoff ---
+        "pickem": {
+            "$season": {
+                "lock": {
+                    ".read": True,
+                    "$week": {
+                        # A checked-in manager may set a missing lock (the site sets Thursday night by default); only the commish can change one.
+                        ".write": (f"{COMMISH} || ({TEAMOK} && !data.exists() && newData.isNumber()"
+                                   " && newData.val() > now && newData.val() < now + 691200000)"),
+                        ".validate": "newData.isNumber() && $season.matches(/^20[0-9][0-9]$/) && $week.matches(/^([1-9]|1[0-9])$/)",
+                    },
+                },
+                "picks": {
+                    "$week": {
+                        # Everyone's picks for a week are hidden until that week locks.
+                        ".read": f"now >= {PICK_LOCK}",
+                        "$voter": {
+                            ".read": f"{TEAMOK} && {MYTEAM} + '' === $voter",
+                            "$match": {
+                                ".write": f"{TEAMOK} && {MYTEAM} + '' === $voter && now < {PICK_LOCK}",
+                                ".validate": "newData.isNumber() && $match.matches(/^t[0-9]+-t[0-9]+$/)",
+                            },
+                        },
+                    },
+                },
             },
         },
 

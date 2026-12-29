@@ -61,6 +61,29 @@
         }
       }
     },
+    "pickem": {
+      "$season": {
+        "lock": {
+          ".read": true,
+          "$week": {
+            ".write": "(auth != null && root.child('sessions').child(auth.uid).child('commish/pin').exists() && root.child('sessions').child(auth.uid).child('commish/pin').val() === root.child('secrets/commishPin').val()) || ((auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && !data.exists() && newData.isNumber() && newData.val() > now && newData.val() < now + 691200000)",
+            ".validate": "newData.isNumber() && $season.matches(/^20[0-9][0-9]$/) && $week.matches(/^([1-9]|1[0-9])$/)"
+          }
+        },
+        "picks": {
+          "$week": {
+            ".read": "now >= root.child('pickem').child($season).child('lock').child($week).val()",
+            "$voter": {
+              ".read": "(auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && root.child('sessions').child(auth.uid).child('team/teamId').val() + '' === $voter",
+              "$match": {
+                ".write": "(auth != null && root.child('sessions').child(auth.uid).child('team/pin').exists() && root.child('sessions').child(auth.uid).child('team/pin').val() === root.child('secrets/pins').child(root.child('sessions').child(auth.uid).child('team/teamId').val() + '').val()) && root.child('sessions').child(auth.uid).child('team/teamId').val() + '' === $voter && now < root.child('pickem').child($season).child('lock').child($week).val()",
+                ".validate": "newData.isNumber() && $match.matches(/^t[0-9]+-t[0-9]+$/)"
+              }
+            }
+          }
+        }
+      }
+    },
     "seasons": {
       "$year": {
         "draftState": {

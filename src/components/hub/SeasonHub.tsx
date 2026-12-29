@@ -102,7 +102,7 @@ export function SeasonHub() {
 
         <Standings teams={teams} isCommish={isCommish} />
 
-        <Matchups />
+        <Matchups onNeedLogin={() => setModal('login')} />
 
         {/* Masonry: each box is only as tall as its content, stacked in two columns on wide screens. */}
         <div className="columns-1 lg:columns-2 gap-5 [&>*]:break-inside-avoid [&>*]:mb-5">

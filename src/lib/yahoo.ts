@@ -208,9 +208,9 @@ export async function fetchLeague() {
   };
 }
 
-export interface YMatchup { week: number; teams: { key: string; name: string; points: number; projected: number }[]; isPlayoffs: boolean; isConsolation: boolean; status: string }
+export interface YMatchup { week: number; weekStart: string; teams: { key: string; name: string; points: number; projected: number }[]; isPlayoffs: boolean; isConsolation: boolean; status: string }
 
-export async function fetchScoreboard(week?: number): Promise<{ week: number; matchups: YMatchup[] }> {
+export async function fetchScoreboard(week?: number): Promise<{ week: number; weekStart: string; matchups: YMatchup[] }> {
   const key = await leagueKey();
   const j = await yahooGet(`league/${key}/scoreboard${week ? `;week=${week}` : ''}`);
   const league = (((j as Any).fantasy_content as Any).league as unknown[]) || [];
@@ -227,9 +227,9 @@ export async function fetchScoreboard(week?: number): Promise<{ week: number; ma
         points: num((rest.team_points as Any)?.total), projected: num((rest.team_projected_points as Any)?.total),
       };
     });
-    return { week: num(mm.week) || w, teams, isPlayoffs: num(mm.is_playoffs) === 1, isConsolation: num(mm.is_consolation) === 1, status: String(mm.status || '') };
+    return { week: num(mm.week) || w, weekStart: String(mm.week_start || ''), teams, isPlayoffs: num(mm.is_playoffs) === 1, isConsolation: num(mm.is_consolation) === 1, status: String(mm.status || '') };
   });
-  return { week: w, matchups };
+  return { week: w, weekStart: matchups[0]?.weekStart || '', matchups };
 }
 
 export interface YTransaction { key: string; type: string; timestamp: number; faabBid: number | null; players: { name: string; type: string; destTeam: string; sourceTeam: string; sourceType: string }[] }
