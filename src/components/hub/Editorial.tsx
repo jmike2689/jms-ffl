@@ -90,7 +90,7 @@ export function PowerRankings({ teams, isCommish }: { teams: Team[]; isCommish: 
 // ---------- The Transaction Wire (FAAB) ----------
 export function FaabLedger({ teams, isCommish }: { teams: Team[]; isCommish: boolean }) {
   const raw = useDbValue<{ budget?: number; rows?: FaabRow[]; moves?: FaabMove[] }>('league/hub/faab');
-  const budget = raw?.budget || 150;
+  const budget = raw?.budget || 100; // 2026 ran on a $100 Yahoo budget
   const { data: yahoo, live } = useYahoo();
   const yahooFaab = live && yahoo!.league!.teams.some((t) => t.faabBalance !== null);
   const rows = asArray<FaabRow>(raw?.rows);
