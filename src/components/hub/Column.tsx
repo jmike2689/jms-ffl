@@ -24,7 +24,7 @@ function Body({ text }: { text: string }) {
 const dateOf = (a: Article) => (a.postedAt ? new Date(a.postedAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const metaOf = (a: Article) => [a.week ? `Week ${a.week}` : '', dateOf(a)].filter(Boolean).join(' · ');
 
-/** The Commish's Column: articles and recaps. Newest post shows in full; older ones open on tap. */
+/** The Commish's Column: articles and recaps. Posts show as titles, newest first; tap one to open or close it. */
 export function CommishColumn({ isCommish }: { isCommish: boolean }) {
   const raw = useDbValue<Record<string, Article>>(PATH);
   const posts = Object.entries(raw || {}).sort(([, a], [, b]) => (b.postedAt || 0) - (a.postedAt || 0));
@@ -50,14 +50,11 @@ export function CommishColumn({ isCommish }: { isCommish: boolean }) {
     try { await remove(ref(db, `${PATH}/${id}`)); setDraft(null); } catch { setErr('Did not delete. Is Commish mode on?'); }
   };
 
-  const [latest, ...older] = posts;
-
   return (
     <HubCard id="column" title="The Commish's Column" icon={<Newspaper className="w-4 h-4 text-sky-400" />} subtitle="Recaps, hot takes and league news">
       {isCommish && !draft && (
         <div className="flex gap-2 mb-3">
           <button onClick={() => setDraft({ id: null, title: '', week: '', body: '' })} className="tool-btn"><Plus className="w-3.5 h-3.5" /> New post</button>
-          {latest && <button onClick={() => setDraft({ id: latest[0], title: latest[1].title, week: String(latest[1].week || ''), body: latest[1].body })} className="tool-btn"><Edit2 className="w-3.5 h-3.5" /> Edit latest</button>}
         </div>
       )}
 
@@ -73,33 +70,34 @@ export function CommishColumn({ isCommish }: { isCommish: boolean }) {
           </div>
           {err && <p className="text-xs text-red-400">{err}</p>}
         </div>
-      ) : latest ? (
-        <div className="space-y-4">
-          <article>
-            <h3 className="text-lg font-black text-white">{latest[1].title}</h3>
-            {metaOf(latest[1]) && <p className="text-[11px] text-slate-500 mb-2">{metaOf(latest[1])}</p>}
-            <Body text={latest[1].body} />
-          </article>
-          {older.length > 0 && (
-            <div className="border-t border-slate-800 pt-3">
-              <p className="text-[10px] uppercase font-black text-slate-500 mb-1">Earlier posts</p>
-              {older.map(([id, a]) => (
-                <div key={id} className="border-b border-slate-800/60 last:border-0">
-                  <button onClick={() => setOpen(open === id ? null : id)} className="w-full flex items-center gap-2 py-2 text-left text-xs">
-                    <span className="flex-1 font-bold text-slate-200 truncate">{a.title}</span>
-                    <span className="text-slate-500">{metaOf(a)}</span>
-                    <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition ${open === id ? 'rotate-180' : ''}`} />
-                  </button>
-                  {open === id && (
-                    <div className="pb-3">
-                      <Body text={a.body} />
-                      {isCommish && <button onClick={() => setDraft({ id, title: a.title, week: String(a.week || ''), body: a.body })} className="tool-btn mt-2"><Edit2 className="w-3.5 h-3.5" /> Edit</button>}
+      ) : posts.length ? (
+        <div className="divide-y divide-slate-800/70 border border-slate-800 rounded-xl overflow-hidden">
+          {posts.map(([id, a], i) => {
+            const isOpen = open === id;
+            return (
+              <div key={id} className={isOpen ? 'bg-slate-950/60' : ''}>
+                <button onClick={() => setOpen(isOpen ? null : id)} aria-expanded={isOpen} className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-slate-900/60 transition">
+                  <span className="flex-1 min-w-0">
+                    <span className="flex items-center gap-2">
+                      <span className="font-black text-white text-sm">{a.title}</span>
+                      {i === 0 && <span className="shrink-0 text-[9px] font-black uppercase text-sky-300 bg-sky-500/15 rounded px-1.5 py-0.5">Latest</span>}
+                    </span>
+                    {metaOf(a) && <span className="block text-[11px] text-slate-500 mt-0.5">{metaOf(a)}</span>}
+                  </span>
+                  <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {isOpen && (
+                  <div className="px-3 pb-4">
+                    <Body text={a.body} />
+                    <div className="flex gap-2 mt-3">
+                      <button onClick={() => setOpen(null)} className="tool-btn"><ChevronDown className="w-3.5 h-3.5 rotate-180" /> Close</button>
+                      {isCommish && <button onClick={() => setDraft({ id, title: a.title, week: String(a.week || ''), body: a.body })} className="tool-btn"><Edit2 className="w-3.5 h-3.5" /> Edit</button>}
                     </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <p className="text-xs text-slate-500 italic py-6 text-center">First column coming soon.</p>
