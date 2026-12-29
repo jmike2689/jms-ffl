@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Award, DollarSign, Minus, Plus, Trash2, TrendingUp, Tv } from 'lucide-react';
+import { ArrowDown, ArrowUp, Award, DollarSign, Minus, Plus, Trash2, TrendingUp } from 'lucide-react';
 import type { FaabMove, FaabRow, PowerRankingRow, Team, WeeklyAwards } from '@/lib/types';
 import { useDbValue } from '@/lib/hooks';
 import { siteIdFor, useYahoo } from '@/lib/useYahoo';
@@ -301,49 +301,6 @@ export function FilmRoom({ isCommish }: { isCommish: boolean }) {
             </div>
           ))}
         </div>
-      )}
-    </HubCard>
-  );
-}
-
-// ---------- Weekly vlog embed ----------
-export function youtubeEmbed(url: string): string | null {
-  try {
-    const u = new URL(url);
-    let id = '';
-    if (u.hostname.includes('youtu.be')) id = u.pathname.slice(1);
-    else if (u.pathname.startsWith('/embed/')) id = u.pathname.split('/')[2];
-    else if (u.pathname.startsWith('/shorts/') || u.pathname.startsWith('/live/')) id = u.pathname.split('/')[2];
-    else id = u.searchParams.get('v') || '';
-    return /^[\w-]{6,20}$/.test(id) ? `https://www.youtube.com/embed/${id}` : null;
-  } catch { return null; }
-}
-
-export function WeeklyVideo({ isCommish }: { isCommish: boolean }) {
-  const raw = useDbValue<{ url?: string; title?: string; week?: number }>('league/hub/video');
-  const [editing, setEditing] = useState(false);
-  const [d, setD] = useState({ url: '', title: '', week: 1 });
-  const embed = raw?.url ? youtubeEmbed(raw.url) : null;
-
-  return (
-    <HubCard id="video" title={raw?.title || 'This Week on JM\'s FFL'} icon={<Tv className="w-4 h-4 text-red-400" />} subtitle={raw?.week ? `Week ${raw.week} show` : 'The weekly show'}
-      isCommish={isCommish} editing={editing}
-      setEditing={(v) => { if (v) setD({ url: raw?.url || '', title: raw?.title || '', week: raw?.week || 1 }); setEditing(v); }}
-      onSave={async () => { if (d.url && !youtubeEmbed(d.url)) throw new Error('bad url'); await saveHub('league/hub/video', d); }}
-    >
-      {editing ? (
-        <div className="space-y-2">
-          <input value={d.url} placeholder="YouTube link" onChange={(e) => setD({ ...d, url: e.target.value })} className="hub-input w-full" />
-          <input value={d.title} placeholder="Episode title" onChange={(e) => setD({ ...d, title: e.target.value })} className="hub-input w-full" />
-          <label className="text-[10px] uppercase font-bold text-slate-500">Week <input type="number" value={d.week} onChange={(e) => setD({ ...d, week: Number(e.target.value) })} className="hub-input w-16 ml-1" /></label>
-          {d.url && !youtubeEmbed(d.url) && <p className="text-xs text-red-400">That doesn&apos;t look like a YouTube link.</p>}
-        </div>
-      ) : embed ? (
-        <div className="aspect-video w-full rounded-xl overflow-hidden bg-black">
-          <iframe src={embed} title={raw?.title || 'Weekly show'} className="w-full h-full" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
-        </div>
-      ) : (
-        <div className="aspect-video w-full rounded-xl bg-slate-950 border border-dashed border-slate-700 flex items-center justify-center text-xs text-slate-500">New episode coming soon</div>
       )}
     </HubCard>
   );

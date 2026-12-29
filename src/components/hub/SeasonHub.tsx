@@ -11,7 +11,8 @@ import { CommishModal, LoginModal } from '../LoginModal';
 import { Ballot, ProposalModal } from '../Proposals';
 import { HubCard } from './common';
 import { DraftLottery } from './DraftLottery';
-import { FaabLedger, FilmRoom, PowerRankings, WeeklyVideo } from './Editorial';
+import { CommishColumn } from './Column';
+import { FaabLedger, FilmRoom, PowerRankings } from './Editorial';
 import { LeagueAdmin } from './LeagueAdmin';
 import { Matchups } from './Matchups';
 import { Standings } from './Standings';
@@ -87,7 +88,7 @@ export function SeasonHub() {
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div className="lg:col-span-2"><WeeklyVideo isCommish={isCommish} /></div>
+          <div className="lg:col-span-2"><CommishColumn isCommish={isCommish} /></div>
           <HubCard title="Draft Rooms" icon={<CalendarDays className="w-4 h-4 text-blue-400" />} subtitle="Every season's board, newest first">
             <div className="space-y-2">
               {seasons.map((y) => <SeasonCard key={y} year={y} isCurrent={y === currentSeason} />)}
