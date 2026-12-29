@@ -294,7 +294,7 @@ export function FilmRoom({ isCommish }: { isCommish: boolean }) {
         </div>
       ) : !raw ? <Empty>No awards posted yet.</Empty> : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {fields.map(([k, label]) => (
+          {fields.filter(([k]) => raw[k]).map(([k, label]) => (
             <div key={k} className="bg-slate-950 border border-slate-800 rounded-lg p-3">
               <div className="text-[10px] font-black uppercase text-slate-500">{label}</div>
               <div className="text-sm text-white font-semibold mt-1">{String(raw[k] || '-')}</div>

@@ -6,8 +6,6 @@ import { HubCard } from './common';
 
 type Matchup = YScoreboard['matchups'][number];
 
-const STATUS: Record<string, string> = { preevent: 'Upcoming', midevent: 'Live', postevent: 'Final' };
-
 function bracketOf(m: Matchup) {
   if (m.isConsolation) return 'Loser Bracket';
   if (m.isPlayoffs) return 'Championship Bracket';
@@ -16,7 +14,8 @@ function bracketOf(m: Matchup) {
 
 function MatchupRow({ m }: { m: Matchup }) {
   const done = m.status === 'postevent';
-  const started = m.status === 'midevent' || done;
+  // Yahoo marks the week live before kickoff, so wait for real points before showing scores.
+  const started = done || (m.status === 'midevent' && m.teams.some((t) => t.points > 0));
   const top = Math.max(...m.teams.map((t) => t.points));
   return (
     <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-1">
@@ -31,7 +30,7 @@ function MatchupRow({ m }: { m: Matchup }) {
         );
       })}
       {m.teams.length < 2 && <p className="text-[10px] text-slate-500">Bye</p>}
-      <p className={`text-[9px] uppercase font-black ${m.status === 'midevent' ? 'text-red-400' : 'text-slate-600'}`}>{STATUS[m.status || ''] || ''}</p>
+      <p className={`text-[9px] uppercase font-black ${started && !done ? 'text-red-400' : 'text-slate-600'}`}>{done ? 'Final' : started ? 'Live' : 'Upcoming'}</p>
     </div>
   );
 }
