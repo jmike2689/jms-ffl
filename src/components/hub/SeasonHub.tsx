@@ -13,7 +13,7 @@ import { HubCard } from './common';
 import { DraftLottery } from './DraftLottery';
 import { Champions } from './Champions';
 import { CommishColumn } from './Column';
-import { FaabLedger, FilmRoom, PowerRankings } from './Editorial';
+import { FaabLedger, PowerRankings } from './Editorial';
 import { LeagueAdmin } from './LeagueAdmin';
 import { Matchups } from './Matchups';
 import { Standings } from './Standings';
@@ -64,7 +64,7 @@ export function SeasonHub() {
   const toTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
   const seasons = Array.from({ length: Math.max(1, currentSeason - ARCHIVE_SEASON + 1) }, (_, i) => currentSeason - i);
-  const nav = [['#top', 'Home'], ['#standings', 'Standings'], ['#matchups', 'Matchups'], ['#lottery', 'Lottery'], ['#power', 'Power Rankings'], ['#faab', 'FAAB'], ['#film', 'Film Room'], ['#champions', 'Champions'], ['#rules', 'Rules']];
+  const nav = [['#top', 'Home'], ['#standings', 'Standings'], ['#matchups', 'Matchups'], ['#lottery', 'Lottery'], ['#power', 'Power Rankings'], ['#faab', 'FAAB'], ['#champions', 'Champions'], ['#rules', 'Rules']];
 
   return (
     <div id="top" className="min-h-screen bg-slate-950 text-slate-100">
@@ -88,7 +88,7 @@ export function SeasonHub() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-5">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           <div className="lg:col-span-2"><CommishColumn isCommish={isCommish} /></div>
           <HubCard title="Draft Rooms" icon={<CalendarDays className="w-4 h-4 text-blue-400" />} subtitle="Every season's board, newest first">
             <div className="space-y-2">
@@ -104,16 +104,16 @@ export function SeasonHub() {
 
         <Matchups />
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Masonry: each box is only as tall as its content, stacked in two columns on wide screens. */}
+        <div className="columns-1 lg:columns-2 gap-5 [&>*]:break-inside-avoid [&>*]:mb-5">
           <DraftLottery teams={teams} isCommish={isCommish} nextSeason={currentSeason} />
-          <PowerRankings teams={teams} isCommish={isCommish} />
           <FaabLedger teams={teams} isCommish={isCommish} />
-          <FilmRoom isCommish={isCommish} />
+          <PowerRankings teams={teams} isCommish={isCommish} />
         </div>
 
-        <Champions isCommish={isCommish} />
+        <div className="!mt-0"><Champions isCommish={isCommish} /></div>
 
-        <div id="rules" className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div id="rules" className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start scroll-mt-28">
           <HubCard title="League Bylaws" icon={<BookOpen className="w-4 h-4 text-amber-400" />}>
             <BylawsSummary />
           </HubCard>

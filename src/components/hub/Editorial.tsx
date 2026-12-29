@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Award, DollarSign, Minus, Plus, Trash2, TrendingUp } from 'lucide-react';
-import type { FaabMove, FaabRow, PowerRankingRow, Team, WeeklyAwards } from '@/lib/types';
+import { ArrowDown, ArrowUp, DollarSign, Minus, Plus, Trash2, TrendingUp } from 'lucide-react';
+import type { FaabMove, FaabRow, PowerRankingRow, Team } from '@/lib/types';
 import { useDbValue } from '@/lib/hooks';
 import { siteIdFor, useYahoo } from '@/lib/useYahoo';
 import { asArray, Empty, HubCard, saveHub, TeamSelect } from './common';
@@ -241,67 +241,6 @@ function YahooFaab({ budget }: { budget: number }) {
           </div>
         )}
       </div>
-    </HubCard>
-  );
-}
-
-// ---------- The Film Room (weekly awards) ----------
-function yahooAwards(sb: NonNullable<ReturnType<typeof useYahoo>['data']>['scoreboard']) {
-  if (!sb || !sb.matchups.length) return null;
-  const scores = sb.matchups.flatMap((m) => m.teams);
-  if (!scores.length || scores.every((s) => !s.points)) return null;
-  const high = scores.reduce((a, b) => (b.points > a.points ? b : a));
-  const low = scores.reduce((a, b) => (b.points < a.points ? b : a));
-  const close = sb.matchups.filter((m) => m.teams.length === 2).reduce<{ m: (typeof sb.matchups)[number]; d: number } | null>((best, m) => {
-    const d = Math.abs(m.teams[0].points - m.teams[1].points);
-    return !best || d < best.d ? { m, d } : best;
-  }, null);
-  const f = (n: number) => n.toFixed(2);
-  let closest = '';
-  if (close) {
-    const [a, b] = [...close.m.teams].sort((x, y) => y.points - x.points);
-    closest = `${a.name} ${f(a.points)} over ${b.name} ${f(b.points)} (by ${f(close.d)})`;
-  }
-  return { week: sb.week, highScorer: `${high.name} · ${f(high.points)}`, lowScorer: `${low.name} · ${f(low.points)}`, closest };
-}
-
-export function FilmRoom({ isCommish }: { isCommish: boolean }) {
-  const stored = useDbValue<WeeklyAwards>('league/hub/awards');
-  const { data: yahoo } = useYahoo();
-  const auto = yahooAwards(yahoo?.scoreboard);
-  // Yahoo fills the score-based awards; Bench Blunder stays the commish's call.
-  const raw: WeeklyAwards | null = auto
-    ? { week: auto.week, highScorer: auto.highScorer, lowScorer: auto.lowScorer, closest: auto.closest, benchBlunder: stored && stored.week === auto.week ? stored.benchBlunder : '' }
-    : stored ?? null;
-  const [editing, setEditing] = useState(false);
-  const [d, setD] = useState<WeeklyAwards>({ week: 1, highScorer: '', lowScorer: '', closest: '', benchBlunder: '' });
-  const fields: [keyof WeeklyAwards, string][] = [['highScorer', 'High Scorer'], ['lowScorer', 'Low Scorer'], ['closest', 'Closest Squeaker / Bad Beat'], ['benchBlunder', 'Bench Blunder']];
-
-  return (
-    <HubCard id="film" title="The Film Room" icon={<Award className="w-4 h-4 text-purple-400" />} subtitle={raw?.week ? `Week ${raw.week} awards` : 'Weekly awards'}
-      isCommish={isCommish} editing={editing} setEditing={(v) => { if (v) setD(raw || { week: 1, highScorer: '', lowScorer: '', closest: '', benchBlunder: '' }); setEditing(v); }}
-      onSave={() => saveHub('league/hub/awards', auto ? { ...(stored || {}), week: auto.week, benchBlunder: d.benchBlunder } : d)}
-    >
-      {editing ? (
-        <div className="space-y-2">
-          <label className="text-[10px] uppercase font-bold text-slate-500">Week <input type="number" value={d.week} onChange={(e) => setD({ ...d, week: Number(e.target.value) })} className="hub-input w-16 ml-1" /></label>
-          {auto && <p className="text-[11px] text-slate-400">High, low and closest come from Yahoo. Add this week&apos;s Bench Blunder.</p>}
-          {fields.filter(([k]) => !auto || k === 'benchBlunder').map(([k, label]) => (
-            <label key={k} className="block text-[10px] uppercase font-bold text-slate-500">{label}
-              <input value={String(d[k] ?? '')} placeholder="Team, score and a line about it" onChange={(e) => setD({ ...d, [k]: e.target.value })} className="hub-input w-full mt-1" />
-            </label>
-          ))}
-        </div>
-      ) : !raw ? <Empty>No awards posted yet.</Empty> : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {fields.filter(([k]) => raw[k]).map(([k, label]) => (
-            <div key={k} className="bg-slate-950 border border-slate-800 rounded-lg p-3">
-              <div className="text-[10px] font-black uppercase text-slate-500">{label}</div>
-              <div className="text-sm text-white font-semibold mt-1">{String(raw[k] || '-')}</div>
-            </div>
-          ))}
-        </div>
-      )}
     </HubCard>
   );
 }
